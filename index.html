@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Vibration Monitor System</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --bg: #0f172a; --primary: #38bdf8; --danger: #f43f5e; --success: #10b981; }
+        body { font-family: 'Kanit', sans-serif; background: var(--bg); color: white; text-align: center; padding: 20px; }
+        .card { background: rgba(30, 41, 59, 0.8); border-radius: 20px; padding: 20px; margin: 10px auto; max-width: 400px; border: 1px solid rgba(255,255,255,0.1); }
+        .btn { width: 100%; padding: 15px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-test { background: var(--primary); color: #000; }
+        .btn-off { background: #f59e0b; color: #000; }
+        .alert { border: 2px solid var(--danger); background: rgba(244, 63, 94, 0.2); animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+    <h2>VIBRATION MONITOR</h2>
+    <div id="main-card" class="card">
+        <h1 id="status-text" style="color: var(--success);">สถานะปกติ</h1>
+        <p id="alert-msg">คอยเฝ้าระวังการสั่นสะเทือน</p>
+    </div>
+    
+    <div class="card">
+        <p><i class="fas fa-thermometer-half"></i> อุณหภูมิ: <span id="v-temp">--</span>°C</p>
+        <p><i class="fas fa-volume-up"></i> สถานะเสียง: <span id="v-sound">--</span></p>
+        <p><i class="fas fa-house-crack"></i> การสั่นสะเทือน: <span id="v-vib">--</span></p>
+    </div>
+
+    <div class="card">
+        <button class="btn btn-test" onclick="sendCmd('BUZZER_TEST')">ทดสอบไซเรน</button>
+        <button class="btn btn-off" onclick="sendCmd('BUZZER_OFF')">หยุดการแจ้งเตือน</button>
+    </div>
+
+    <script>
+        const config = { databaseURL: "https://kunthida-6ab5a-default-rtdb.firebaseio.com/" };
+        firebase.initializeApp(config);
+        const db = firebase.database();
+
+        db.ref('earthquake').on('value', (s) => {
+            const d = s.val();
+            if(!d) return;
+            
+            // แสดงค่าเฉยๆ ไม่เกี่ยวกับเงื่อนไขดัง
+            document.getElementById('v-temp').innerText = d.temp;
+            document.getElementById('v-sound').innerText = (d.sound === 1) ? "มีเสียง" : "เงียบ";
+            
+            // แสดงสถานะสั่น
+            const vVib = document.getElementById('v-vib');
+            vVib.innerText = (d.vibration === 1) ? "พบการสั่น!" : "ปกติ";
+            vVib.style.color = (d.vibration === 1) ? "var(--danger)" : "var(--success)";
+
+            // ตรวจสอบสถานะแจ้งเตือนรวม
+            const main = document.getElementById('main-card');
+            const txt = document.getElementById('status-text');
+            const msg = document.getElementById('alert-msg');
+
+            if(d.status === 1) {
+                txt.innerText = "พบการสั่นสะเทือน!"; 
+                txt.style.color = "var(--danger)";
+                msg.innerText = "บัสเซอร์กำลังทำงาน";
+                main.classList.add('alert');
+            } else {
+                txt.innerText = "สถานะปกติ"; 
+                txt.style.color = "var(--success)";
+                msg.innerText = "คอยเฝ้าระวังการสั่นสะเทือน";
+                main.classList.remove('alert');
+            }
+        });
+
+        function sendCmd(c) {
+            db.ref('earthquake/control').update({ command: c, ts: Date.now() });
+        }
+    </script>
+</body>
+</html>
